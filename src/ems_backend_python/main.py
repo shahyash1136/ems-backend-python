@@ -16,6 +16,10 @@ class DepartmentCreate(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
+class DepartmentUpdate(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class Department(BaseModel):
     id: int
     name: str
@@ -25,11 +29,25 @@ data: list[Department] = []
 next_id = count(start=1)
 
 
+def duplicate_check(name: str, ignore_id: int | None) -> bool:
+    for department in data:
+        if department.id != ignore_id and name.casefold() == department.name.casefold():
+            return True
+    return False
+
+
+def find_department(department_id: int) -> Department | None:
+    for department in data:
+        if department_id == department.id:
+            return department
+    return None
+
+
 @app.post("/departments", status_code=201)
 def create_department(payload: DepartmentCreate) -> Department:
-    for department in data:
-        if payload.name.casefold() == department.name.casefold():
-            raise HTTPException(status_code=409, detail="Department already exist")
+
+    if duplicate_check(payload.name, None):
+        raise HTTPException(status_code=409, detail="Department already exist")
 
     new_department = Department(id=next(next_id), name=payload.name)
     data.append(new_department)
@@ -43,8 +61,32 @@ def get_departments() -> list[Department]:
 
 @app.get("/departments/{department_id}")
 def get_department(department_id: int) -> Department:
-    for department in data:
-        if department_id == department.id:
-            return department
+
+    department = find_department(department_id)
+    if department is not None:
+        return department
+
+    raise HTTPException(status_code=404, detail="Department not found")
+
+
+@app.patch("/departments/{department_id}")
+def update_department(department_id: int, payload: DepartmentUpdate) -> Department:
+    department = find_department(department_id)
+    if department is not None:
+        if duplicate_check(payload.name, department_id):
+            raise HTTPException(status_code=409, detail="Department already exist")
+
+        department.name = payload.name
+        return department
+
+    raise HTTPException(status_code=404, detail="Department not found")
+
+
+@app.delete("/departments/{department_id}")
+def delete_department(department_id: int) -> dict[str, str]:
+    department = find_department(department_id)
+    if department is not None:
+        data.remove(department)
+        return {"message": "Department Deleted successfully"}
 
     raise HTTPException(status_code=404, detail="Department not found")
