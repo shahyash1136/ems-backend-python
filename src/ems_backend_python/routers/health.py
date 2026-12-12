@@ -5,12 +5,12 @@ from ems_backend_python.db.database import cursor
 router = APIRouter()
 
 
-@router.get("/health")
+@router.get("")
 def health() -> dict[str, bool]:
     return {"up": True}
 
 
-@router.get("/health/db")
+@router.get("/db")
 def health_db() -> dict[str, str]:
     try:
         cursor.execute("SELECT 1")
